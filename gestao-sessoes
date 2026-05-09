@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Gestão de Sessões</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f5f4f0;
+    --card: #ffffff;
+    --border: rgba(0,0,0,0.1);
+    --border-strong: rgba(0,0,0,0.2);
+    --text: #1a1a18;
+    --muted: #6b6b67;
+    --accent: #1a1a18;
+    --accent-light: #f0efe9;
+    --success-bg: #e1f5ee;
+    --success-text: #0f6e56;
+    --radius: 10px;
+    --radius-sm: 6px;
+  }
+
+  body {
+    font-family: 'Georgia', serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 2rem 1rem;
+  }
+
+  .container { max-width: 760px; margin: 0 auto; }
+
+  header { margin-bottom: 2rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--border); }
+  header h1 { font-size: 28px; font-weight: normal; letter-spacing: -0.02em; margin-bottom: 4px; }
+  header p { font-size: 14px; color: var(--muted); font-family: 'Courier New', monospace; }
+
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.5rem; margin-bottom: 1.25rem; }
+  .card-title { font-size: 11px; font-weight: normal; font-family: 'Courier New', monospace; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin-bottom: 1.25rem; }
+
+  .form-row { display: grid; grid-template-columns: 140px 1fr 120px; gap: 10px; margin-bottom: 10px; }
+  .field label { display: block; font-size: 11px; font-family: 'Courier New', monospace; color: var(--muted); margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.08em; }
+
+  input[type="date"], input[type="text"], input[type="number"] {
+    width: 100%; height: 38px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+    padding: 0 10px; font-size: 14px; font-family: inherit; background: var(--bg); color: var(--text); outline: none; transition: border-color 0.15s;
+  }
+  input:focus { border-color: var(--accent); background: #fff; }
+
+  .btn { height: 38px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 0 18px; font-size: 13px; font-family: 'Courier New', monospace; cursor: pointer; background: var(--card); color: var(--text); transition: background 0.15s; white-space: nowrap; }
+  .btn:hover { background: var(--accent-light); }
+  .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btn-primary:hover { opacity: 0.85; }
+  .btn-row { display: flex; gap: 10px; margin-top: 10px; }
+
+  .alert { font-size: 13px; font-family: 'Courier New', monospace; color: var(--success-text); background: var(--success-bg); border-radius: var(--radius-sm); padding: 8px 12px; display: none; margin-top: 10px; }
+
+  .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 1.5rem; }
+  .stat { background: var(--accent-light); border-radius: var(--radius-sm); padding: 14px 16px; }
+  .stat-label { font-size: 11px; font-family: 'Courier New', monospace; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 6px; }
+  .stat-value { font-size: 24px; font-weight: normal; letter-spacing: -0.02em; }
+
+  .month-group { margin-bottom: 1.5rem; }
+  .month-header { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 8px; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+  .month-name { font-size: 16px; font-weight: normal; }
+  .month-total { font-size: 13px; font-family: 'Courier New', monospace; color: var(--muted); }
+
+  .session-row { display: grid; grid-template-columns: 100px 1fr 90px 32px; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+  .session-row:last-child { border-bottom: none; }
+  .session-date { font-family: 'Courier New', monospace; font-size: 12px; color: var(--muted); }
+  .session-valor { text-align: right; font-family: 'Courier New', monospace; font-size: 13px; }
+  .btn-del { background: none; border: none; cursor: pointer; color: var(--muted); font-size: 18px; line-height: 1; padding: 0; display: flex; align-items: center; justify-content: center; transition: color 0.15s; }
+  .btn-del:hover { color: #a32d2d; }
+
+  .empty { text-align: center; color: var(--muted); font-size: 14px; padding: 2rem; font-family: 'Courier New', monospace; }
+
+  .pdf-bar { display: flex; gap: 10px; align-items: center; }
+  select { flex: 1; height: 38px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 0 10px; font-size: 14px; font-family: inherit; background: var(--bg); color: var(--text); outline: none; }
+
+  @media (max-width: 540px) {
+    .form-row { grid-template-columns: 1fr 1fr; }
+    .form-row .field:first-child { grid-column: 1 / -1; }
+    .stats-grid { grid-template-columns: 1fr 1fr; }
+    .session-row { grid-template-columns: 90px 1fr 80px 28px; font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Gestão de Sessões</h1>
+    <p>Registo de clientes · Resumo mensal · PDF</p>
+  </header>
+  <div class="card">
+    <div class="card-title">Nova sessão</div>
+    <div class="form-row">
+      <div class="field"><label>Data</label><input type="date" id="inp-data" /></div>
+      <div class="field"><label>Cliente</label><input type="text" id="inp-cliente" placeholder="Nome do cliente" /></div>
+      <div class="field"><label>Valor (€)</label><input type="number" id="inp-valor" placeholder="0.00" min="0" step="0.01" /></div>
+    </div>
+    <div class="btn-row"><button class="btn btn-primary" onclick="addSessao()">+ Adicionar sessão</button></div>
+    <div class="alert" id="alert-ok">✓ Sessão adicionada com sucesso!</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Resumo geral</div>
+    <div class="stats-grid">
+      <div class="stat"><div class="stat-label">Sessões</div><div class="stat-value" id="stat-total">0</div></div>
+      <div class="stat"><div class="stat-label">Receita total</div><div class="stat-value" id="stat-receita">€0</div></div>
+      <div class="stat"><div class="stat-label">Clientes</div><div class="stat-value" id="stat-clientes">0</div></div>
+    </div>
+    <div id="lista-sessoes"><div class="empty">Ainda sem sessões registadas.</div></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Gerar PDF mensal</div>
+    <div class="pdf-bar">
+      <select id="sel-mes"><option value="">Selecionar mês...</option></select>
+      <button class="btn" onclick="gerarPDF()">↓ Descarregar PDF</button>
+    </div>
+  </div>
+</div>
+<script>
+  let sessoes = [];
+  try { sessoes = JSON.parse(localStorage.getItem('sessoes_v1') || '[]'); } catch(e) {}
+  function save() { try { localStorage.setItem('sessoes_v1', JSON.stringify(sessoes)); } catch(e) {} }
+  function fmt(v) { return '€' + v.toFixed(2).replace('.', ','); }
+  function nomeMes(m) {
+    const nomes = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+    const [y, mo] = m.split('-');
+    return nomes[parseInt(mo) - 1] + ' ' + y;
+  }
+  function addSessao() {
+    const data = document.getElementById('inp-data').value;
+    const cliente = document.getElementById('inp-cliente').value.trim();
+    const valor = parseFloat(document.getElementById('inp-valor').value);
+    if (!data || !cliente || isNaN(valor) || valor < 0) { alert('Por favor preenche todos os campos correctamente.'); return; }
+    sessoes.push({ id: Date.now(), data, cliente, valor });
+    sessoes.sort((a, b) => a.data.localeCompare(b.data));
+    save();
+    document.getElementById('inp-cliente').value = '';
+    document.getElementById('inp-valor').value = '';
+    const al = document.getElementById('alert-ok');
+    al.style.display = 'block';
+    setTimeout(() => al.style.display = 'none', 2500);
+    render();
+  }
+  function deleteSessao(id) {
+    if (!confirm('Eliminar esta sessão?')) return;
+    sessoes = sessoes.filter(s => s.id !== id);
+    save();
+    render();
+  }
+  function render() {
+    const total = sessoes.length;
+    const receita = sessoes.reduce((a, s) => a + s.valor, 0);
+    const clientes = new Set(sessoes.map(s => s.cliente)).size;
+    document.getElementById('stat-total').textContent = total;
+    document.getElementById('stat-receita').textContent = fmt(receita);
+    document.getElementById('stat-clientes').textContent = clientes;
+    const lista = document.getElementById('lista-sessoes');
+    if (!sessoes.length) { lista.innerHTML = '<div class="empty">Ainda sem sessões registadas.</div>'; updateSelect([]); return; }
+    const grupos = {};
+    sessoes.forEach(s => { const mes = s.data.slice(0, 7); if (!grupos[mes]) grupos[mes] = []; grupos[mes].push(s); });
+    const meses = Object.keys(grupos).sort().reverse();
+    lista.innerHTML = meses.map(mes => {
+      const totalMes = grupos[mes].reduce((a, s) => a + s.valor, 0);
+      const rows = grupos[mes].slice().reverse().map(s => `
+        <div class="session-row">
+          <div class="session-date">${s.data.split('-').reverse().join('/')}</div>
+          <div>${s.cliente}</div>
+          <div class="session-valor">${fmt(s.valor)}</div>
+          <button class="btn-del" onclick="deleteSessao(${s.id})" title="Eliminar">×</button>
+        </div>`).join('');
+      return `<div class="month-group"><div class="month-header"><span class="month-name">${nomeMes(mes)}</span><span class="month-total">${grupos[mes].length} sess. · ${fmt(totalMes)}</span></div>${rows}</div>`;
+    }).join('');
+    updateSelect(meses);
+  }
+  function updateSelect(meses) {
+    const sel = document.getElementById('sel-mes');
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">Selecionar mês...</option>' + meses.map(m => `<option value="${m}" ${m === cur ? 'selected' : ''}>${nomeMes(m)}</option>`).join('');
+  }
+  function gerarPDF() {
+    const mes = document.getElementById('sel-mes').value;
+    if (!mes) { alert('Escolhe um mês primeiro.'); return; }
+    const grupos = {};
+    sessoes.forEach(s => { const m = s.data.slice(0, 7); if (!grupos[m]) grupos[m] = []; grupos[m].push(s); });
+    const lista = grupos[mes] || [];
+    if (!lista.length) { alert('Sem sessões neste mês.'); return; }
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    const nome = nomeMes(mes);
+    const totalVal = lista.reduce((a, s) => a + s.valor, 0);
+    doc.setFillColor(26, 26, 24); doc.rect(0, 0, 210, 40, 'F');
+    doc.setTextColor(255, 255, 255); doc.setFontSize(20); doc.text('Resumo Mensal', 20, 22);
+    doc.setFontSize(12); doc.setTextColor(180, 180, 175); doc.text(nome, 20, 32);
+    doc.setTextColor(60, 60, 58); doc.setFontSize(10);
+    doc.text(`${lista.length} sessão(ões)  ·  ${new Set(lista.map(s=>s.cliente)).size} cliente(s)`, 20, 54);
+    doc.setDrawColor(220, 218, 210); doc.line(20, 58, 190, 58);
+    doc.setFontSize(9); doc.setTextColor(130, 130, 125);
+    doc.text('DATA', 20, 68); doc.text('CLIENTE', 60, 68); doc.text('VALOR', 175, 68, { align: 'right' });
+    doc.line(20, 71, 190, 71);
+    doc.setFontSize(11); doc.setTextColor(26, 26, 24);
+    let y = 82;
+    lista.forEach((s, i) => {
+      if (i % 2 === 0) { doc.setFillColor(245, 244, 240); doc.rect(18, y - 6, 174, 9, 'F'); }
+      doc.text(s.data.split('-').reverse().join('/'), 20, y);
+      doc.text(s.cliente, 60, y);
+      doc.text(fmt(s.valor), 175, y, { align: 'right' });
+      y += 10;
+      if (y > 270) { doc.addPage(); y = 20; }
+    });
+    doc.setDrawColor(26, 26, 24); doc.line(20, y + 2, 190, y + 2);
+    doc.setFont(undefined, 'bold'); doc.setFontSize(12);
+    doc.text('TOTAL', 60, y + 12); doc.text(fmt(totalVal), 175, y + 12, { align: 'right' });
+    doc.setFont(undefined, 'normal'); doc.setFontSize(9); doc.setTextColor(160, 160, 155);
+    doc.text(`Gerado em ${new Date().toLocaleDateString('pt-PT')}`, 20, 285);
+    doc.save(`resumo_${mes}.pdf`);
+  }
+  document.getElementById('inp-data').value = new Date().toISOString().slice(0, 10);
+  render();
+  ['inp-data','inp-cliente','inp-valor'].forEach(id => {
+    document.getElementById(id).addEventListener('keydown', e => { if (e.key === 'Enter') addSessao(); });
+  });
+</script>
+</body>
+</html>
